@@ -1,0 +1,4 @@
+-keep class org.osmdroid.** { *; }
+-keep class com.travel.tracker.data.** { *; }
+-keepattributes *Annotation*
+-keepclassmembers class * extends androidx.room.RoomDatabase { *; }

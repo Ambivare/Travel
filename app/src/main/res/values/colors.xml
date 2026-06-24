@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme palette -->
+    <color name="bg_dark">#0D0D0D</color>
+    <color name="card_bg">#1A1A1A</color>
+    <color name="card_bg_alpha">#CC1A1A1A</color>
+    <color name="text_primary">#F0F0F0</color>
+    <color name="text_secondary">#808080</color>
+    <color name="divider">#2A2A2A</color>
+    <color name="white">#FFFFFF</color>
+
+    <!-- Action colors -->
+    <color name="green_start">#00C853</color>
+    <color name="red_stop">#FF1744</color>
+    <color name="accent_green">#00E676</color>
+    <color name="polyline_color">#2979FF</color>
+
+    <!-- Status bar / system -->
+    <color name="black">#000000</color>
+</resources>

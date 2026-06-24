@@ -1,0 +1,144 @@
+name: Build & Release APK
+
+on:
+  push:
+    branches: [ main, master, "claude/**" ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      release_type:
+        description: 'Build type (debug or release)'
+        required: false
+        default: 'release'
+
+env:
+  JAVA_VERSION: '17'
+
+jobs:
+  # ── Build ──────────────────────────────────────────────────────────────────
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant Gradle execute permission
+        run: chmod +x gradlew
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            .gradle
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # ── Debug build (always) ──────────────────────────────────────────────
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TravelTracker-debug-${{ github.run_number }}
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 30
+
+      # ── Release build ─────────────────────────────────────────────────────
+      - name: Build Release APK
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TravelTracker-release-${{ github.run_number }}
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 90
+
+      # ── APK info ──────────────────────────────────────────────────────────
+      - name: Print APK details
+        run: |
+          echo "=== Debug APK ==="
+          ls -lh app/build/outputs/apk/debug/ || true
+          echo "=== Release APK ==="
+          ls -lh app/build/outputs/apk/release/ || true
+
+  # ── GitHub Release (on tag push) ──────────────────────────────────────────
+  release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    timeout-minutes: 10
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: gradle
+
+      - name: Grant Gradle execute permission
+        run: chmod +x gradlew
+
+      - name: Build Release APK
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Get version from tag
+        id: version
+        run: echo "version=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: Travel Tracker ${{ steps.version.outputs.version }}
+          body: |
+            ## Travel Tracker ${{ steps.version.outputs.version }}
+
+            ### Features
+            - Real-time GPS location tracking (1-second interval)
+            - Live speed, max speed, average speed display
+            - Distance calculation and route polylines on OpenStreetMap
+            - Persistent foreground service notification (tracking stays active)
+            - Full offline travel history with local Room database
+            - Session detail view with full route replay
+            - No login / no account required
+
+            ### Install
+            Download `TravelTracker-release.apk` below and sideload it on your Android device.
+            > Enable **Install unknown apps** in Settings if needed.
+
+            ### Requirements
+            - Android 8.0+ (API 26)
+            - GPS / Location permission
+            - Background location permission (for tracking when screen is off)
+          files: |
+            app/build/outputs/apk/release/*.apk
+          draft: false
+          prerelease: false
